@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Global Sales Revenue &amp; 12-Month Forecast Dashboard</title>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Top Header & Control Bar -->
+    <header class="bg-white border-b border-slate-200/90 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+                Global Sales Revenue &amp; 12-Month Forecast Dashboard
+              </h1>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
+                AMER • EMEA • APAC
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              Actuals (Jan–Dec) + 12M Forecast (M+1 to M+12) with Seasonally Weighted Target Quota &amp; Scenario Modeling
+            </p>
+          </div>
+
+          <!-- Header Actions: CSV Export & Reset All -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="btn-export-csv"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.99] transition shadow-xs cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Export CSV</span>
+            </button>
+
+            <button
+              id="btn-reset-all"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 active:scale-[0.99] transition cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Reset All</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Toast / Status Banner -->
+        <div
+          id="status-toast"
+          role="status"
+          aria-live="polite"
+          class="hidden mt-3 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between border transition"
+        >
+          <span id="status-toast-message"></span>
+          <button id="btn-dismiss-toast" type="button" class="ml-4 text-xs font-semibold underline opacity-80 hover:opacity-100 cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Dashboard Body -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+      <!-- Filter & Chart Control Bar -->
+      <section aria-label="Filters and Chart Controls" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <!-- Region Filter Pills -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Region</span>
+            <div id="region-selector-group" class="inline-flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl" role="group" aria-label="Region Selector">
+              <button type="button" data-region="ALL" class="region-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-slate-900 shadow-2xs cursor-pointer">
+                All Regions
+              </button>
+              <button type="button" data-region="AMER" class="region-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                AMER
+              </button>
+              <button type="button" data-region="EMEA" class="region-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                EMEA
+              </button>
+              <button type="button" data-region="APAC" class="region-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                APAC
+              </button>
+            </div>
+          </div>
+
+          <!-- Period Filter -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Period</span>
+            <div id="period-selector-group" class="inline-flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl" role="group" aria-label="Period Selector">
+              <button type="button" data-period="ALL" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-slate-900 shadow-2xs cursor-pointer">
+                All 24M
+              </button>
+              <button type="button" data-period="ACTUALS" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                12M Actuals
+              </button>
+              <button type="button" data-period="FORECAST" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                12M Forecast
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3.5 border-t border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <!-- Chart Type Toggle (Stacked Bar vs. Line & Area) -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Chart View</span>
+            <div id="chart-type-group" class="inline-flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl" role="group" aria-label="Chart Type Selector">
+              <button type="button" data-chart-type="stacked" class="chart-type-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-slate-900 shadow-2xs cursor-pointer">
+                Stacked Bar
+              </button>
+              <button type="button" data-chart-type="area" class="chart-type-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                Line &amp; Area
+              </button>
+            </div>
+          </div>
+
+          <!-- Overlay Toggles: Target Line & What-If Line -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="btn-toggle-target-line"
+              type="button"
+              aria-pressed="true"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100/80 transition cursor-pointer"
+            >
+              <span class="w-4 border-t-[2.5px] border-dotted border-rose-600"></span>
+              <span id="label-target-line">Target Line: ON</span>
+            </button>
+
+            <button
+              id="btn-toggle-whatif-line"
+              type="button"
+              aria-pressed="true"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100/80 transition cursor-pointer"
+            >
+              <span class="w-4 border-t-[2.5px] border-dotted border-violet-600"></span>
+              <span id="label-whatif-line">What-If Line: ON</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Summary KPI Cards -->
+      <section aria-label="Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- KPI 1: Total Revenue -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Revenue</span>
+            <span id="kpi-period-pill" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">
+              All 24M
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-total-revenue" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">$0</div>
+            <p id="kpi-total-revenue-sub" class="text-xs text-slate-500 mt-1 tabular-nums">Selected period &amp; region</p>
+          </div>
+        </div>
+
+        <!-- KPI 2: Forecast 12M Total -->
+        <div class="bg-white rounded-2xl border border-indigo-200/90 shadow-xs p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Forecast 12M Total</span>
+            <span id="kpi-sim-pill" class="hidden px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums">
+              +Sim Lift
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-forecast-12m" class="text-2xl sm:text-3xl font-extrabold text-indigo-950 tabular-nums">$0</div>
+            <p id="kpi-forecast-12m-sub" class="text-xs text-slate-500 mt-1 tabular-nums">M+1 to M+12 projection</p>
+          </div>
+        </div>
+
+        <!-- KPI 3: YoY / Forecast Growth % -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">YoY / Forecast Growth</span>
+            <span id="kpi-growth-target-pill" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 tabular-nums">
+              Target +15.0%
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-growth-pct" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums">+0.0%</div>
+            <p id="kpi-growth-sub" class="text-xs text-slate-500 mt-1 tabular-nums">+$0 vs. prior 12M actuals</p>
+          </div>
+        </div>
+
+        <!-- KPI 4: Quota Attainment / Run-Rate Gap -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Quota Attainment / Gap</span>
+            <span id="kpi-quota-status-pill" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700">
+              At-Risk
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-quota-attainment" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">0.0%</div>
+            <p id="kpi-quota-gap-sub" class="text-xs text-rose-600 font-semibold mt-1 tabular-nums">$0/mo gap</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- What Next (Actionable Decision Workflows) Panel -->
+      <section aria-label="What Next Actionable Decision Workflows" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                What Next
+              </span>
+              <h2 class="text-base sm:text-lg font-bold tracking-tight">
+                Actionable Decision Workflows &amp; Quota Pacing
+              </h2>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">
+              Target 12M Revenue = Prior 12M Actual × (1 + Target Growth %). Monthly quota is seasonally weighted by baseline forecast weights.
+            </p>
+          </div>
+
+          <button
+            id="btn-copy-digest"
+            type="button"
+            class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-500 text-white hover:bg-indigo-400 transition shadow-xs cursor-pointer shrink-0"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            </svg>
+            <span>Copy Executive Digest</span>
+          </button>
+        </div>
+
+        <!-- Configurable Target Growth Threshold, Presets & Attainment Pacing -->
+        <div class="px-5 sm:px-6 py-4 bg-slate-50 border-b border-slate-200/80 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div class="lg:col-span-7 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="target-growth-slider" class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2">
+                <span>12M Target Growth %</span>
+                <span id="target-growth-value" class="px-2.5 py-0.5 rounded-md text-xs font-extrabold bg-indigo-100 text-indigo-800 tabular-nums">
+                  +15.0%
+                </span>
+              </label>
+
+              <div class="inline-flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" data-target-preset="12" class="target-preset-btn px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold hover:border-indigo-300 hover:text-indigo-700 transition cursor-pointer">
+                  Base 12%
+                </button>
+                <button type="button" data-target-preset="15" class="target-preset-btn px-2.5 py-1 rounded-lg bg-indigo-600 border border-indigo-600 text-white font-semibold transition cursor-pointer">
+                  Plan 15%
+                </button>
+                <button type="button" data-target-preset="20" class="target-preset-btn px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold hover:border-indigo-300 hover:text-indigo-700 transition cursor-pointer">
+                  Stretch 20%
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-semibold text-slate-400 tabular-nums">5%</span>
+              <input
+                id="target-growth-slider"
+                type="range"
+                min="5"
+                max="30"
+                step="0.5"
+                value="15"
+                class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+              />
+              <span class="text-xs font-semibold text-slate-400 tabular-nums">30%</span>
+            </div>
+
+            <p id="whatnext-formula-caption" class="text-[11px] text-slate-500 tabular-nums">
+              Prior 12M Actual Baseline: $0 → 12M Target Quota: $0
+            </p>
+          </div>
+
+          <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 p-4 space-y-2 shadow-2xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-500">Quota Pacing Status</span>
+              <span id="whatnext-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                At-Risk
+              </span>
+            </div>
+
+            <div class="flex items-baseline justify-between gap-2">
+              <div id="whatnext-runrate-gap" class="text-sm sm:text-base font-extrabold text-rose-600 tabular-nums">
+                -$0/mo gap
+              </div>
+              <div id="whatnext-attainment-pct" class="text-lg font-extrabold text-slate-900 tabular-nums">
+                0.0%
+              </div>
+            </div>
+
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="whatnext-attainment-bar" class="h-full bg-rose-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+            </div>
+
+            <div id="whatnext-quota-summary" class="text-[11px] text-slate-500 tabular-nums">
+              12M Target Quota: $0
+            </div>
+          </div>
+        </div>
+
+        <!-- Prioritized Action Cards -->
+        <div class="p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Recommended Actions (<span id="action-scope-label">All Regions</span>)
+            </h3>
+            <span id="action-sim-active-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums">
+              <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+              <span id="action-sim-active-text"></span>
+            </span>
+          </div>
+
+          <div id="action-cards-container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- What-If Scenario Simulator Panel -->
+      <section aria-label="What-If Scenario Simulator" class="bg-white rounded-2xl border border-violet-200/90 shadow-xs overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 bg-gradient-to-r from-violet-950 via-indigo-950 to-slate-900 text-white flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-violet-400/20 text-violet-200 border border-violet-300/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-violet-300"></span>
+                What-If
+              </span>
+              <h2 class="text-base sm:text-lg font-bold tracking-tight">
+                What-If Scenario Simulator
+              </h2>
+            </div>
+            <p class="text-xs sm:text-sm text-violet-100/80 mt-1">
+              Model regional growth shifts (-20% to +40%) and win-rate uplift (-10% to +20%) on top of active action simulations.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5" id="whatif-preset-buttons" role="group" aria-label="What-If Presets">
+            <button type="button" data-whatif-preset="conservative" class="whatif-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-violet-100 border border-white/15 hover:bg-white/20 transition cursor-pointer">
+              Conservative (-5%)
+            </button>
+            <button type="button" data-whatif-preset="baseline" class="whatif-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-500 text-white border border-violet-400 transition cursor-pointer">
+              Baseline (0%)
+            </button>
+            <button type="button" data-whatif-preset="expansion" class="whatif-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-violet-100 border border-white/15 hover:bg-white/20 transition cursor-pointer">
+              Expansion (+10%)
+            </button>
+            <button type="button" data-whatif-preset="bull" class="whatif-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-violet-100 border border-white/15 hover:bg-white/20 transition cursor-pointer">
+              Bull Surge (+18%)
+            </button>
+            <button type="button" id="btn-reset-whatif" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-400/15 text-amber-200 border border-amber-300/30 hover:bg-amber-400/25 transition cursor-pointer">
+              Reset Scenario
+            </button>
+          </div>
+        </div>
+
+        <div class="p-5 sm:p-6 space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- AMER Growth Slider (-20% to +40%) -->
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="slider-amer-growth" class="text-xs font-bold text-slate-700">AMER Growth %</label>
+                <span id="val-amer-growth" class="px-2 py-0.5 rounded-md text-xs font-extrabold bg-indigo-100 text-indigo-800 tabular-nums">0%</span>
+              </div>
+              <input id="slider-amer-growth" type="range" min="-20" max="40" step="1" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+              <div class="flex justify-between text-[10px] text-slate-400 tabular-nums">
+                <span>-20%</span>
+                <span>0%</span>
+                <span>+40%</span>
+              </div>
+            </div>
+
+            <!-- EMEA Growth Slider (-20% to +40%) -->
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="slider-emea-growth" class="text-xs font-bold text-slate-700">EMEA Growth %</label>
+                <span id="val-emea-growth" class="px-2 py-0.5 rounded-md text-xs font-extrabold bg-emerald-100 text-emerald-800 tabular-nums">0%</span>
+              </div>
+              <input id="slider-emea-growth" type="range" min="-20" max="40" step="1" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600" />
+              <div class="flex justify-between text-[10px] text-slate-400 tabular-nums">
+                <span>-20%</span>
+                <span>0%</span>
+                <span>+40%</span>
+              </div>
+            </div>
+
+            <!-- APAC Growth Slider (-20% to +40%) -->
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="slider-apac-growth" class="text-xs font-bold text-slate-700">APAC Growth %</label>
+                <span id="val-apac-growth" class="px-2 py-0.5 rounded-md text-xs font-extrabold bg-amber-100 text-amber-800 tabular-nums">0%</span>
+              </div>
+              <input id="slider-apac-growth" type="range" min="-20" max="40" step="1" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500" />
+              <div class="flex justify-between text-[10px] text-slate-400 tabular-nums">
+                <span>-20%</span>
+                <span>0%</span>
+                <span>+40%</span>
+              </div>
+            </div>
+
+            <!-- Win Rate / Conversion Uplift Slider (-10% to +20%) -->
+            <div class="rounded-xl border border-violet-200/90 bg-violet-50/50 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="slider-winrate-uplift" class="text-xs font-bold text-violet-950">Win Rate / Conv. %</label>
+                <span id="val-winrate-uplift" class="px-2 py-0.5 rounded-md text-xs font-extrabold bg-violet-100 text-violet-800 tabular-nums">0.0%</span>
+              </div>
+              <input id="slider-winrate-uplift" type="range" min="-10" max="20" step="0.5" value="0" class="w-full h-2 bg-violet-200 rounded-lg appearance-none cursor-pointer accent-violet-600" />
+              <div class="flex justify-between text-[10px] text-violet-600/70 tabular-nums">
+                <span>-10%</span>
+                <span>0%</span>
+                <span>+20%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Baseline vs. What-If Delta Summary Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="rounded-xl border border-violet-200 bg-violet-50/40 p-4">
+              <div class="text-xs font-semibold text-violet-700">Adjusted 12M Forecast</div>
+              <div id="whatif-adjusted-12m" class="text-xl sm:text-2xl font-extrabold text-violet-950 mt-1 tabular-nums">$0</div>
+              <div id="whatif-baseline-ref" class="text-[11px] text-slate-500 mt-1 tabular-nums">Baseline 12M: $0</div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+              <div class="text-xs font-semibold text-slate-500">Delta vs. Baseline ($ and %)</div>
+              <div id="whatif-delta-amount" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">$0</div>
+              <div id="whatif-delta-pct" class="text-xs font-bold text-slate-600 mt-1 tabular-nums">0.0%</div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+              <div class="text-xs font-semibold text-slate-500">Highest-Impact Region</div>
+              <div id="whatif-top-impact-region" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">AMER</div>
+              <div id="whatif-top-impact-sub" class="text-xs text-slate-500 mt-1 tabular-nums">+$0 scenario impact</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Visualization Section -->
+      <section aria-label="Revenue Forecast Visualization" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              Revenue Actuals vs. 12-Month Forecast, Target Quota &amp; What-If Scenario
+            </h2>
+            <p id="chart-subtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Showing All Regions across All 24M • Target Quota (dotted red #e11d48) &amp; What-If Forecast (dotted violet #7c3aed)
+            </p>
+          </div>
+          <span id="chart-renderer-badge" class="self-start sm:self-auto px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">
+            Chart.js
+          </span>
+        </div>
+
+        <div id="chart-container" style="height: 380px; position: relative; width: 100%;">
+          <canvas id="revenue-chart"></canvas>
+        </div>
+      </section>
+
+      <!-- Monthly Breakdown Table -->
+      <section aria-label="Monthly Revenue Breakdown Table" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              Monthly Revenue, Seasonally Weighted Target Quota &amp; What-If Breakdown
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Includes regional splits, Target Quota, variance vs. target, and What-If forecast/delta on the exact monthly scale
+            </p>
+          </div>
+          <span id="table-row-count" class="text-xs font-semibold text-slate-500 tabular-nums">24 Months</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th scope="col" class="py-3.5 px-4 sm:px-5">Month</th>
+                <th scope="col" class="py-3.5 px-3">Type</th>
+                <th scope="col" class="py-3.5 px-4 text-right text-indigo-700">AMER</th>
+                <th scope="col" class="py-3.5 px-4 text-right text-emerald-700">EMEA</th>
+                <th scope="col" class="py-3.5 px-4 text-right text-amber-700">APAC</th>
+                <th scope="col" class="py-3.5 px-4 text-right text-slate-900">Total</th>
+                <th scope="col" class="py-3.5 px-4 text-right text-rose-700">Target Quota</th>
+                <th scope="col" class="py-3.5 px-4 text-right text-slate-600">Var. vs. Target</th>
+                <th scope="col" class="py-3.5 px-4 text-right text-violet-700">What-If Forecast</th>
+                <th scope="col" class="py-3.5 px-4 sm:px-5 text-right text-violet-700">What-If Delta</th>
+              </tr>
+            </thead>
+            <tbody id="breakdown-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm tabular-nums">
+              <!-- Populated via JS -->
+            </tbody>
+            <tfoot id="breakdown-table-foot" class="bg-slate-50 border-t-2 border-slate-200 text-xs sm:text-sm font-bold text-slate-900 tabular-nums">
+              <!-- Populated via JS -->
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Single-File Dashboard Logic -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // =======================================================================
+      // 1. DATASET: 12 ACTUAL MONTHS (JAN-DEC) + 12 FORECAST MONTHS (M+1-M+12)
+      // =======================================================================
+      const ACTUALS_12M = [
+        { month: 'Jan 2025', shortLabel: 'Jan', amer: 148000, emea: 114000, apac: 89000  },
+        { month: 'Feb 2025', shortLabel: 'Feb', amer: 155000, emea: 119000, apac: 94000  },
+        { month: 'Mar 2025', shortLabel: 'Mar', amer: 172000, emea: 134000, apac: 105000 },
+        { month: 'Apr 2025', shortLabel: 'Apr', amer: 161000, emea: 124000, apac: 98000  },
+        { month: 'May 2025', shortLabel: 'May', amer: 178000, emea: 136000, apac: 109000 },
+        { month: 'Jun 2025', shortLabel: 'Jun', amer: 194000, emea: 149000, apac: 119000 },
+        { month: 'Jul 2025', shortLabel: 'Jul', amer: 175000, emea: 133000, apac: 111000 },
+        { month: 'Aug 2025', shortLabel: 'Aug', amer: 182000, emea: 139000, apac: 116000 },
+        { month: 'Sep 2025', shortLabel: 'Sep', amer: 201000, emea: 156000, apac: 127000 },
+        { month: 'Oct 2025', shortLabel: 'Oct', amer: 195000, emea: 151000, apac: 123000 },
+        { month: 'Nov 2025', shortLabel: 'Nov', amer: 216000, emea: 168000, apac: 136000 },
+        { month: 'Dec 2025', shortLabel: 'Dec', amer: 234000, emea: 183000, apac: 149000 }
+      ];
+
+      // M+12 (Dec 26) baseline forecast = AMER $262,000 + EMEA $205,000 + APAC $178,000 = $645,000
+      const BASELINE_FORECAST_12M = [
+        { month: 'M+1 (Jan 26)',  shortLabel: 'M+1',  amer: 164000, emea: 127000, apac: 104000 },
+        { month: 'M+2 (Feb 26)',  shortLabel: 'M+2',  amer: 172000, emea: 132000, apac: 110000 },
+        { month: 'M+3 (Mar 26)',  shortLabel: 'M+3',  amer: 191000, emea: 148000, apac: 123000 },
+        { month: 'M+4 (Apr 26)',  shortLabel: 'M+4',  amer: 179000, emea: 138000, apac: 115000 },
+        { month: 'M+5 (May 26)',  shortLabel: 'M+5',  amer: 198000, emea: 152000, apac: 128000 },
+        { month: 'M+6 (Jun 26)',  shortLabel: 'M+6',  amer: 216000, emea: 166000, apac: 140000 },
+        { month: 'M+7 (Jul 26)',  shortLabel: 'M+7',  amer: 195000, emea: 149000, apac: 131000 },
+        { month: 'M+8 (Aug 26)',  shortLabel: 'M+8',  amer: 203000, emea: 156000, apac: 137000 },
+        { month: 'M+9 (Sep 26)',  shortLabel: 'M+9',  amer: 224000, emea: 175000, apac: 150000 },
+        { month: 'M+10 (Oct 26)', shortLabel: 'M+10', amer: 218000, emea: 169000, apac: 146000 },
+        { month: 'M+11 (Nov 26)', shortLabel: 'M+11', amer: 241000, emea: 188000, apac: 161000 },
+        { month: 'M+12 (Dec 26)', shortLabel: 'M+12', amer: 262000, emea: 205000, apac: 178000 }
+      ];
+
+      const REGION_META = {
+        AMER: {
+          code: 'AMER',
+          label: 'Americas (AMER)',
+          key: 'amer',
+          actualBg: '#4f46e5',
+          forecastBg: '#818cf8',
+          forecastBorder: '#3730a3'
+        },
+        EMEA: {
+          code: 'EMEA',
+          label: 'Europe, Middle East & Africa (EMEA)',
+          key: 'emea',
+          actualBg: '#059669',
+          forecastBg: '#34d399',
+          forecastBorder: '#065f46'
+        },
+        APAC: {
+          code: 'APAC',
+          label: 'Asia-Pacific (APAC)',
+          key: 'apac',
+          actualBg: '#d97706',
+          forecastBg: '#fbbf24',
+          forecastBorder: '#92400e'
+        }
+      };
+
+      const ACTION_ITEMS = [
+        {
+          id: 'amer-pipeline-sprint',
+          regions: ['ALL', 'AMER'],
+          urgency: 'High Priority',
+          urgencyClass: 'bg-rose-50 text-rose-700 border-rose-200',
+          title: 'Run Mid-Quarter AMER Enterprise Deal Acceleration',
+          detail: 'Target late-stage enterprise opportunities stuck >18 days with executive sponsor alignment and legal fast-tracks.',
+          owner: 'VP Sales AMER',
+          monthlyUplift: { amer: 14000, emea: 0, apac: 0 }
+        },
+        {
+          id: 'emea-renewal-uplift',
+          regions: ['ALL', 'EMEA'],
+          urgency: 'Watch',
+          urgencyClass: 'bg-amber-50 text-amber-800 border-amber-200',
+          title: 'Lock Multi-Year EMEA Renewals & Seat Expansion',
+          detail: 'Offer structured multi-year pricing locks to upcoming EMEA renewals before Q2/Q3 budget reviews.',
+          owner: 'EMEA Customer Success',
+          monthlyUplift: { amer: 0, emea: 11500, apac: 0 }
+        },
+        {
+          id: 'apac-partner-cosell',
+          regions: ['ALL', 'APAC'],
+          urgency: 'Opportunity',
+          urgencyClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          title: 'Scale APAC Channel Partner Co-Sell & Expansion',
+          detail: 'Pair regional SI partners with high-velocity APAC mid-market accounts to lift conversion speed.',
+          owner: 'APAC Partnerships Lead',
+          monthlyUplift: { amer: 0, emea: 0, apac: 10500 }
+        },
+        {
+          id: 'global-packaging-upsell',
+          regions: ['AMER', 'EMEA', 'APAC'],
+          urgency: 'High Priority',
+          urgencyClass: 'bg-rose-50 text-rose-700 border-rose-200',
+          title: 'Attach Analytics Add-On at Renewal & Expansion',
+          detail: 'Bundle usage analytics tiers into expansion quotes across all territories to lift average contract value.',
+          owner: 'Global RevOps & Monetization',
+          monthlyUplift: { amer: 6000, emea: 5000, apac: 4000 }
+        }
+      ];
+
+      const WHATIF_PRESETS = {
+        conservative: { amerGrowthPct: -5, emeaGrowthPct: -5, apacGrowthPct: -5, winRateUpliftPct: 0 },
+        baseline:     { amerGrowthPct: 0,  emeaGrowthPct: 0,  apacGrowthPct: 0,  winRateUpliftPct: 0 },
+        expansion:    { amerGrowthPct: 10, emeaGrowthPct: 10, apacGrowthPct: 10, winRateUpliftPct: 0 },
+        bull:         { amerGrowthPct: 18, emeaGrowthPct: 18, apacGrowthPct: 18, winRateUpliftPct: 4 }
+      };
+
+      const TARGET_LINE_COLOR = '#e11d48';
+      const WHATIF_LINE_COLOR = '#7c3aed';
+
+      // =======================================================================
+      // 2. STATE MANAGEMENT
+      // =======================================================================
+      const state = {
+        region: 'ALL',           // 'ALL' | 'AMER' | 'EMEA' | 'APAC'
+        period: 'ALL',           // 'ALL' | 'ACTUALS' | 'FORECAST'
+        chartType: 'stacked',    // 'stacked' | 'area'
+        showTargetLine: true,
+        showWhatIfLine: true,
+        targetGrowthPct: 15,     // 5% to 30%
+        whatIf: {
+          amerGrowthPct: 0,      // -20% to +40%
+          emeaGrowthPct: 0,      // -20% to +40%
+          apacGrowthPct: 0,      // -20% to +40%
+          winRateUpliftPct: 0    // -10% to +20%
+        },
+        actioned: {},            // { [actionId]: boolean }
+        simulated: {}            // { [actionId]: boolean }
+      };
+
+      let revenueChartInstance = null;
+      let toastTimeoutId = null;
+
+      // =======================================================================
+      // 3. FORMATTERS & TOAST HELPERS
+      // =======================================================================
+      function formatCurrency(num) {
+        const val = Number.isFinite(num) ? Math.round(num) : 0;
+        const sign = val < 0 ? '-' : '';
+        return `${sign}$${Math.abs(val).toLocaleString('en-US')}`;
+      }
+
+      function formatCompact(num) {
+        const val = Number.isFinite(num) ? num : 0;
+        const abs = Math.abs(val);
+        const sign = val < 0 ? '-' : '';
+        if (abs >= 1000000) return `${sign}$${(abs / 1000000).toFixed(2)}M`;
+        if (abs >= 1000) return `${sign}$${Math.round(abs / 1000)}k`;
+        return `${sign}$${Math.round(abs)}`;
+      }
+
+      function formatSignedPct(num, decimals = 1) {
+        const val = Number.isFinite(num) ? num : 0;
+        const sign = val > 0 ? '+' : '';
+        return `${sign}${val.toFixed(decimals)}%`;
+      }
+
+      function formatSignedCurrency(num) {
+        const val = Number.isFinite(num) ? Math.round(num) : 0;
+        if (val > 0) return `+${formatCurrency(val)}`;
+        if (val < 0) return `-${formatCurrency(Math.abs(val))}`;
+        return '$0';
+      }
+
+      function showStatusToast(message, variant = 'info') {
+        const banner = document.getElementById('status-toast');
+        const msgEl = document.getElementById('status-toast-message');
+        if (!banner || !msgEl) return;
+
+        msgEl.textContent = message;
+        banner.classList.remove(
+          'hidden',
+          'bg-emerald-50', 'text-emerald-800', 'border-emerald-200',
+          'bg-rose-50', 'text-rose-800', 'border-rose-200',
+          'bg-indigo-50', 'text-indigo-800', 'border-indigo-200'
+        );
+
+        if (variant === 'success') {
+          banner.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+        } else if (variant === 'error') {
+          banner.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+        } else {
+          banner.classList.add('bg-indigo-50', 'text-indigo-800', 'border-indigo-200');
+        }
+
+        if (toastTimeoutId) clearTimeout(toastTimeoutId);
+        toastTimeoutId = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 4000);
+      }
+
+      // =======================================================================
+      // 4. TARGET QUOTA & WHAT-IF FORECAST CALCULATIONS
+      // =======================================================================
+      function getActiveMonthlyActionUplift() {
+        const uplift = { amer: 0, emea: 0, apac: 0 };
+        ACTION_ITEMS.forEach((item) => {
+          if (state.simulated[item.id]) {
+            uplift.amer += item.monthlyUplift.amer;
+            uplift.emea += item.monthlyUplift.emea;
+            uplift.apac += item.monthlyUplift.apac;
+          }
+        });
+        return uplift;
+      }
+
+      function getRegionValue(obj, regionCode) {
+        if (regionCode === 'ALL') {
+          return (obj.amer || 0) + (obj.emea || 0) + (obj.apac || 0);
+        }
+        return obj[REGION_META[regionCode].key] || 0;
+      }
+
+      /**
+       * Seasonally weighted Target Quota across M+1..M+12:
+       * target12M = prior12MActual * (1 + targetGrowthPct / 100)
+       * monthlyTarget_m = target12M * (baselineForecast_m / sum(baselineForecast_1..12))
+       */
+      function computeMonthlyTargetQuotaSeries(regionCode, targetGrowthPct) {
+        const prior12MActual = ACTUALS_12M.reduce(
+          (sum, row) => sum + getRegionValue(row, regionCode),
+          0
+        );
+        const target12MRevenue = prior12MActual * (1 + targetGrowthPct / 100);
+
+        const baselineValues = BASELINE_FORECAST_12M.map((row) =>
+          getRegionValue(row, regionCode)
+        );
+        const baselineSum = baselineValues.reduce((sum, v) => sum + v, 0);
+
+        const rawMonthlyTargets = baselineValues.map((baseVal) => {
+          const weight = baselineSum > 0 ? baseVal / baselineSum : 1 / 12;
+          return target12MRevenue * weight;
+        });
+
+        const roundedTarget12M = Math.round(target12MRevenue);
+        const monthlyTargets = rawMonthlyTargets.map((v) => Math.round(v));
+        const sumFirst11 = monthlyTargets.slice(0, 11).reduce((sum, v) => sum + v, 0);
+        monthlyTargets[11] = roundedTarget12M - sumFirst11;
+
+        return {
+          prior12MActual,
+          target12MRevenue,
+          roundedTarget12M,
+          monthlyTargets
+        };
+      }
+
+      /**
+       * Computes each forecast month's exact monthly What-If dollar value
+       * from that month's forecast (baseline + active What-Next simulation uplift)
+       * multiplied by regional growth and win-rate uplift factors.
+       */
+      function computeWhatIfForecastSeries() {
+        const simMonthly = getActiveMonthlyActionUplift();
+        const winFactor = 1 + state.whatIf.winRateUpliftPct / 100;
+        const amerFactor = (1 + state.whatIf.amerGrowthPct / 100) * winFactor;
+        const emeaFactor = (1 + state.whatIf.emeaGrowthPct / 100) * winFactor;
+        const apacFactor = (1 + state.whatIf.apacGrowthPct / 100) * winFactor;
+
+        return BASELINE_FORECAST_12M.map((row) => {
+          const baseAmer = row.amer + simMonthly.amer;
+          const baseEmea = row.emea + simMonthly.emea;
+          const baseApac = row.apac + simMonthly.apac;
+
+          const whatIfAmer = Math.round(baseAmer * amerFactor);
+          const whatIfEmea = Math.round(baseEmea * emeaFactor);
+          const whatIfApac = Math.round(baseApac * apacFactor);
+          const whatIfTotal = whatIfAmer + whatIfEmea + whatIfApac;
+
+          return {
+            month: row.month,
+            shortLabel: row.shortLabel,
+            amer: whatIfAmer,
+            emea: whatIfEmea,
+            apac: whatIfApac,
+            total: whatIfTotal
+          };
+        });
+      }
+
+      function computeDashboardState() {
+        const simMonthly = getActiveMonthlyActionUplift();
+        const whatIf12M = computeWhatIfForecastSeries();
+        const targetQuotaInfo = computeMonthlyTargetQuotaSeries(
+          state.region,
+          state.targetGrowthPct
+        );
+
+        const actualRows = ACTUALS_12M.map((r, idx) => ({
+          index: idx,
+          month: r.month,
+          shortLabel: r.shortLabel,
+          type: 'Actual',
+          isForecast: false,
+          amer: r.amer,
+          emea: r.emea,
+          apac: r.apac,
+          total: r.amer + r.emea + r.apac,
+          monthlyTarget: null,
+          whatIfValue: null
+        }));
+
+        const forecastRows = BASELINE_FORECAST_12M.map((r, m) => {
+          const amer = r.amer + simMonthly.amer;
+          const emea = r.emea + simMonthly.emea;
+          const apac = r.apac + simMonthly.apac;
+          const total = amer + emea + apac;
+          const wiRow = whatIf12M[m];
+          const monthlyTarget = targetQuotaInfo.monthlyTargets[m];
+
+          const whatIfValue = state.region === 'ALL'
+            ? wiRow.total
+            : wiRow[REGION_META[state.region].key];
+
+          return {
+            index: 12 + m,
+            month: r.month,
+            shortLabel: r.shortLabel,
+            type: 'Forecast',
+            isForecast: true,
+            amer,
+            emea,
+            apac,
+            total,
+            monthlyTarget,
+            whatIfValue
+          };
+        });
+
+        const forecastTotals = forecastRows.reduce(
+          (acc, r) => {
+            acc.amer += r.amer;
+            acc.emea += r.emea;
+            acc.apac += r.apac;
+            acc.total += r.total;
+            return acc;
+          },
+          { amer: 0, emea: 0, apac: 0, total: 0 }
+        );
+
+        const whatIfTotals = whatIf12M.reduce(
+          (acc, r) => {
+            acc.amer += r.amer;
+            acc.emea += r.emea;
+            acc.apac += r.apac;
+            acc.total += r.total;
+            return acc;
+          },
+          { amer: 0, emea: 0, apac: 0, total: 0 }
+        );
+
+        const all24Rows = [...actualRows, ...forecastRows];
+        const visibleRows = state.period === 'ACTUALS'
+          ? actualRows
+          : state.period === 'FORECAST'
+            ? forecastRows
+            : all24Rows;
+
+        const getScopedValue = (row) => getRegionValue(row, state.region);
+        const visibleScopedTotal = visibleRows.reduce((sum, r) => sum + getScopedValue(r), 0);
+
+        const scopedActual12M = targetQuotaInfo.prior12MActual;
+        const scopedForecast12M = state.region === 'ALL'
+          ? forecastTotals.total
+          : forecastTotals[REGION_META[state.region].key];
+
+        const scopedTarget12M = targetQuotaInfo.monthlyTargets.reduce((sum, v) => sum + v, 0);
+        const scopedWhatIf12M = state.region === 'ALL'
+          ? whatIfTotals.total
+          : whatIfTotals[REGION_META[state.region].key];
+
+        return {
+          actualRows,
+          forecastRows,
+          all24Rows,
+          visibleRows,
+          getScopedValue,
+          visibleScopedTotal,
+          forecastTotals,
+          whatIfTotals,
+          scopedActual12M,
+          scopedForecast12M,
+          scopedTarget12M,
+          scopedWhatIf12M,
+          simMonthlyAnnualTotal: (simMonthly.amer + simMonthly.emea + simMonthly.apac) * 12
+        };
+      }
+
+      // =======================================================================
+      // 5. UI RENDERERS
+      // =======================================================================
+      function syncControlsUI() {
+        document.querySelectorAll('.region-btn').forEach((btn) => {
+          const active = btn.dataset.region === state.region;
+          btn.className = active
+            ? 'region-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-slate-900 shadow-2xs cursor-pointer'
+            : 'region-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        });
+
+        document.querySelectorAll('.period-btn').forEach((btn) => {
+          const active = btn.dataset.period === state.period;
+          btn.className = active
+            ? 'period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-slate-900 shadow-2xs cursor-pointer'
+            : 'period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        });
+
+        document.querySelectorAll('.chart-type-btn').forEach((btn) => {
+          const active = btn.dataset.chartType === state.chartType;
+          btn.className = active
+            ? 'chart-type-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-slate-900 shadow-2xs cursor-pointer'
+            : 'chart-type-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        });
+
+        const targetBtn = document.getElementById('btn-toggle-target-line');
+        const targetLabel = document.getElementById('label-target-line');
+        if (targetBtn && targetLabel) {
+          targetBtn.setAttribute('aria-pressed', String(state.showTargetLine));
+          targetLabel.textContent = state.showTargetLine ? 'Target Line: ON' : 'Target Line: OFF';
+          targetBtn.className = state.showTargetLine
+            ? 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100/80 transition cursor-pointer'
+            : 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200/70 transition cursor-pointer';
+        }
+
+        const whatIfBtn = document.getElementById('btn-toggle-whatif-line');
+        const whatIfLabel = document.getElementById('label-whatif-line');
+        if (whatIfBtn && whatIfLabel) {
+          whatIfBtn.setAttribute('aria-pressed', String(state.showWhatIfLine));
+          whatIfLabel.textContent = state.showWhatIfLine ? 'What-If Line: ON' : 'What-If Line: OFF';
+          whatIfBtn.className = state.showWhatIfLine
+            ? 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100/80 transition cursor-pointer'
+            : 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200/70 transition cursor-pointer';
+        }
+
+        const targetSlider = document.getElementById('target-growth-slider');
+        const targetVal = document.getElementById('target-growth-value');
+        if (targetSlider) targetSlider.value = String(state.targetGrowthPct);
+        if (targetVal) targetVal.textContent = formatSignedPct(state.targetGrowthPct, 1);
+
+        document.querySelectorAll('.target-preset-btn').forEach((btn) => {
+          const active = Number(btn.dataset.targetPreset) === state.targetGrowthPct;
+          btn.className = active
+            ? 'target-preset-btn px-2.5 py-1 rounded-lg bg-indigo-600 border border-indigo-600 text-white font-semibold transition cursor-pointer'
+            : 'target-preset-btn px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold hover:border-indigo-300 hover:text-indigo-700 transition cursor-pointer';
+        });
+
+        const amerSlider = document.getElementById('slider-amer-growth');
+        const emeaSlider = document.getElementById('slider-emea-growth');
+        const apacSlider = document.getElementById('slider-apac-growth');
+        const winSlider = document.getElementById('slider-winrate-uplift');
+
+        if (amerSlider) amerSlider.value = String(state.whatIf.amerGrowthPct);
+        if (emeaSlider) emeaSlider.value = String(state.whatIf.emeaGrowthPct);
+        if (apacSlider) apacSlider.value = String(state.whatIf.apacGrowthPct);
+        if (winSlider) winSlider.value = String(state.whatIf.winRateUpliftPct);
+
+        document.getElementById('val-amer-growth').textContent = formatSignedPct(state.whatIf.amerGrowthPct, 0);
+        document.getElementById('val-emea-growth').textContent = formatSignedPct(state.whatIf.emeaGrowthPct, 0);
+        document.getElementById('val-apac-growth').textContent = formatSignedPct(state.whatIf.apacGrowthPct, 0);
+        document.getElementById('val-winrate-uplift').textContent = formatSignedPct(state.whatIf.winRateUpliftPct, 1);
+
+        const matches = (p) => (
+          state.whatIf.amerGrowthPct === p.amerGrowthPct &&
+          state.whatIf.emeaGrowthPct === p.emeaGrowthPct &&
+          state.whatIf.apacGrowthPct === p.apacGrowthPct &&
+          state.whatIf.winRateUpliftPct === p.winRateUpliftPct
+        );
+
+        document.querySelectorAll('.whatif-preset-btn').forEach((btn) => {
+          const key = btn.dataset.whatifPreset;
+          const active = key && WHATIF_PRESETS[key] && matches(WHATIF_PRESETS[key]);
+          btn.className = active
+            ? 'whatif-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-500 text-white border border-violet-400 transition cursor-pointer'
+            : 'whatif-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-violet-100 border border-white/15 hover:bg-white/20 transition cursor-pointer';
+        });
+      }
+
+      function renderKPIs(data) {
+        const periodLabel = state.period === 'ALL'
+          ? 'All 24M'
+          : state.period === 'ACTUALS'
+            ? '12M Actuals'
+            : '12M Forecast';
+        const regionLabel = state.region === 'ALL' ? 'All Regions' : REGION_META[state.region].code;
+
+        document.getElementById('kpi-period-pill').textContent = periodLabel;
+        document.getElementById('kpi-total-revenue').textContent = formatCurrency(data.visibleScopedTotal);
+        document.getElementById('kpi-total-revenue-sub').textContent = `${regionLabel} • ${data.visibleRows.length} months`;
+
+        document.getElementById('kpi-forecast-12m').textContent = formatCurrency(data.scopedForecast12M);
+        const simPill = document.getElementById('kpi-sim-pill');
+        if (data.simMonthlyAnnualTotal > 0) {
+          simPill.classList.remove('hidden');
+          simPill.textContent = `+${formatCompact(data.simMonthlyAnnualTotal)}/yr Sim`;
+        } else {
+          simPill.classList.add('hidden');
+        }
+        document.getElementById('kpi-forecast-12m-sub').textContent = `${regionLabel} 12M Forecast (M+1–M+12)`;
+
+        const delta12M = data.scopedForecast12M - data.scopedActual12M;
+        const growthPct = data.scopedActual12M > 0 ? (delta12M / data.scopedActual12M) * 100 : 0;
+        const meetsTarget = growthPct >= state.targetGrowthPct;
+
+        const growthEl = document.getElementById('kpi-growth-pct');
+        growthEl.textContent = formatSignedPct(growthPct, 1);
+        growthEl.className = `text-2xl sm:text-3xl font-extrabold tabular-nums ${
+          meetsTarget ? 'text-emerald-600' : 'text-amber-600'
+        }`;
+
+        const targetPill = document.getElementById('kpi-growth-target-pill');
+        targetPill.textContent = `Target +${state.targetGrowthPct.toFixed(1)}%`;
+        targetPill.className = `px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums ${
+          meetsTarget ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+        }`;
+
+        document.getElementById('kpi-growth-sub').textContent =
+          `${formatSignedCurrency(delta12M)} vs. ${formatCurrency(data.scopedActual12M)} prior 12M`;
+
+        const attainment = data.scopedTarget12M > 0 ? (data.scopedForecast12M / data.scopedTarget12M) * 100 : 100;
+        const annualGap = data.scopedForecast12M - data.scopedTarget12M;
+        const monthlyGap = Math.round(annualGap / 12);
+        const onTrack = annualGap >= 0;
+
+        document.getElementById('kpi-quota-attainment').textContent = `${attainment.toFixed(1)}%`;
+
+        const quotaPill = document.getElementById('kpi-quota-status-pill');
+        quotaPill.textContent = onTrack ? 'On-Track' : 'At-Risk';
+        quotaPill.className = `px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+          onTrack ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+        }`;
+
+        const gapSub = document.getElementById('kpi-quota-gap-sub');
+        gapSub.textContent = onTrack
+          ? `+${formatCurrency(monthlyGap)}/mo ahead of quota`
+          : `-${formatCurrency(Math.abs(monthlyGap))}/mo behind quota`;
+        gapSub.className = `text-xs font-semibold mt-1 tabular-nums ${
+          onTrack ? 'text-emerald-600' : 'text-rose-600'
+        }`;
+      }
+
+      function renderWhatNext(data) {
+        const annualGap = data.scopedForecast12M - data.scopedTarget12M;
+        const monthlyGap = Math.round(annualGap / 12);
+        const attainment = data.scopedTarget12M > 0 ? (data.scopedForecast12M / data.scopedTarget12M) * 100 : 100;
+        const onTrack = annualGap >= 0;
+
+        const formulaCaption = document.getElementById('whatnext-formula-caption');
+        if (formulaCaption) {
+          formulaCaption.textContent =
+            `Prior 12M Actual Baseline: ${formatCurrency(data.scopedActual12M)} × (1 + ${state.targetGrowthPct.toFixed(1)}%) = 12M Target Quota: ${formatCurrency(data.scopedTarget12M)}`;
+        }
+
+        const badge = document.getElementById('whatnext-status-badge');
+        badge.textContent = onTrack ? 'On-Track' : 'At-Risk';
+        badge.className = onTrack
+          ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200'
+          : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+
+        const gapEl = document.getElementById('whatnext-runrate-gap');
+        gapEl.textContent = onTrack
+          ? `+${formatCurrency(monthlyGap)}/mo surplus`
+          : `-${formatCurrency(Math.abs(monthlyGap))}/mo gap`;
+        gapEl.className = `text-sm sm:text-base font-extrabold tabular-nums ${
+          onTrack ? 'text-emerald-600' : 'text-rose-600'
+        }`;
+
+        document.getElementById('whatnext-attainment-pct').textContent = `${attainment.toFixed(1)}%`;
+
+        const bar = document.getElementById('whatnext-attainment-bar');
+        bar.style.width = `${Math.min(100, Math.max(6, attainment))}%`;
+        bar.className = `h-full rounded-full transition-all duration-300 ${
+          onTrack ? 'bg-emerald-500' : 'bg-rose-500'
+        }`;
+
+        document.getElementById('whatnext-quota-summary').textContent =
+          `12M Target Quota: ${formatCurrency(data.scopedTarget12M)} • Variance: ${formatSignedCurrency(annualGap)}`;
+
+        const simBadge = document.getElementById('action-sim-active-badge');
+        const simText = document.getElementById('action-sim-active-text');
+        if (data.simMonthlyAnnualTotal > 0) {
+          simBadge.classList.remove('hidden');
+          simText.textContent = `Simulated Uplift: +${formatCurrency(data.simMonthlyAnnualTotal)}/yr`;
+        } else {
+          simBadge.classList.add('hidden');
+        }
+
+        const scopeLabel = state.region === 'ALL' ? 'All Regions' : REGION_META[state.region].code;
+        document.getElementById('action-scope-label').textContent = scopeLabel;
+
+        const scopedActions = ACTION_ITEMS
+          .filter((item) => item.regions.includes(state.region))
+          .slice(0, 3);
+
+        const getActionUpliftForScope = (item) => {
+          if (state.region === 'ALL') {
+            return (item.monthlyUplift.amer + item.monthlyUplift.emea + item.monthlyUplift.apac) * 12;
+          }
+          return item.monthlyUplift[REGION_META[state.region].key] * 12;
+        };
+
+        const container = document.getElementById('action-cards-container');
+        container.innerHTML = scopedActions.map((item) => {
+          const isActioned = Boolean(state.actioned[item.id]);
+          const isSimulated = Boolean(state.simulated[item.id]);
+          const annualLift = getActionUpliftForScope(item);
+
+          const cardBorder = isSimulated
+            ? 'border-indigo-400 ring-2 ring-indigo-500/15 bg-indigo-50/20'
+            : isActioned
+              ? 'border-slate-200 bg-slate-50/80 opacity-85'
+              : 'border-slate-200/90 bg-white';
+
+          return `
+            <article class="rounded-xl border ${cardBorder} p-4 flex flex-col justify-between transition shadow-2xs">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${item.urgencyClass}">
+                    ${item.urgency}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 tabular-nums">
+                    +${formatCurrency(annualLift)}/yr
+                  </span>
+                </div>
+
+                <h4 class="text-sm font-bold text-slate-900 leading-snug ${isActioned ? 'line-through text-slate-500' : ''}">
+                  ${item.title}
+                </h4>
+
+                <p class="mt-2 text-xs text-slate-600 leading-relaxed">
+                  ${item.detail}
+                </p>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-slate-100 space-y-2.5">
+                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Owner: <strong class="text-slate-700">${item.owner}</strong></span>
+                  ${isActioned ? '<span class="text-emerald-700 font-bold">Actioned</span>' : ''}
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-sim-toggle="${item.id}"
+                    aria-pressed="${isSimulated}"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      isSimulated
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+                    }"
+                  >
+                    ${isSimulated ? 'Simulating ✓' : 'Simulate Impact'}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-action-toggle="${item.id}"
+                    aria-pressed="${isActioned}"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      isActioned
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }"
+                  >
+                    ${isActioned ? 'Actioned ✓' : 'Mark Actioned'}
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderWhatIfSummary(data) {
+        const base12M = data.scopedForecast12M;
+        const adj12M = data.scopedWhatIf12M;
+        const delta = adj12M - base12M;
+        const deltaPct = base12M > 0 ? (delta / base12M) * 100 : 0;
+
+        document.getElementById('whatif-adjusted-12m').textContent = formatCurrency(adj12M);
+        document.getElementById('whatif-baseline-ref').textContent = `Baseline 12M: ${formatCurrency(base12M)}`;
+
+        const deltaAmtEl = document.getElementById('whatif-delta-amount');
+        const deltaPctEl = document.getElementById('whatif-delta-pct');
+        deltaAmtEl.textContent = formatSignedCurrency(delta);
+        deltaPctEl.textContent = `${formatSignedPct(deltaPct, 1)} vs. Baseline`;
+
+        const toneClass = delta > 0 ? 'text-emerald-600' : delta < 0 ? 'text-rose-600' : 'text-slate-900';
+        deltaAmtEl.className = `text-xl sm:text-2xl font-extrabold mt-1 tabular-nums ${toneClass}`;
+        deltaPctEl.className = `text-xs font-bold mt-1 tabular-nums ${
+          delta > 0 ? 'text-emerald-700' : delta < 0 ? 'text-rose-700' : 'text-slate-600'
+        }`;
+
+        const impacts = ['AMER', 'EMEA', 'APAC'].map((code) => {
+          const key = REGION_META[code].key;
+          const diff = data.whatIfTotals[key] - data.forecastTotals[key];
+          return { code, diff, absDiff: Math.abs(diff) };
+        });
+        impacts.sort((a, b) => b.absDiff - a.absDiff);
+        const topImpact = impacts[0];
+
+        document.getElementById('whatif-top-impact-region').textContent = topImpact.code;
+        document.getElementById('whatif-top-impact-sub').textContent =
+          `${formatSignedCurrency(topImpact.diff)} 12M scenario impact`;
+      }
+
+      // =======================================================================
+      // 6. CHART RENDERER (CHART.JS + RESPONSIVE SVG FALLBACK)
+      // =======================================================================
+      function renderFallbackSvgChart(container, data) {
+        const rows = data.visibleRows;
+        const width = Math.max(600, container.clientWidth || 800);
+        const height = 380;
+        const padLeft = 64;
+        const padRight = 24;
+        const padTop = 34;
+        const padBottom = 46;
+        const plotW = Math.max(200, width - padLeft - padRight);
+        const plotH = Math.max(140, height - padTop - padBottom);
+
+        const maxVal = Math.max(
+          100000,
+          ...rows.map((r) => {
+            const base = data.getScopedValue(r);
+            const t = state.showTargetLine && r.isForecast ? (r.monthlyTarget || 0) : 0;
+            const w = state.showWhatIfLine && r.isForecast ? (r.whatIfValue || 0) : 0;
+            return Math.max(base, t, w);
+          })
+        ) * 1.12;
+
+        const stepX = plotW / Math.max(1, rows.length);
+        const barW = Math.max(6, Math.min(28, stepX * 0.56));
+        const yFor = (val) => padTop + plotH - (Math.max(0, val) / maxVal) * plotH;
+        const xCenter = (idx) => padLeft + (idx + 0.5) * stepX;
+
+        const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+          const v = maxVal * t;
+          const y = yFor(v);
+          return `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="3,3" />
+                  <text x="${padLeft - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748b">${formatCompact(v)}</text>`;
+        }).join('');
+
+        const bars = rows.map((r, idx) => {
+          const val = data.getScopedValue(r);
+          const y = yFor(val);
+          const h = Math.max(2, padTop + plotH - y);
+          const x = xCenter(idx) - barW / 2;
+          const fill = r.isForecast ? '#818cf8' : '#4f46e5';
+          const stroke = r.isForecast ? '#3730a3' : 'none';
+          const dash = r.isForecast ? 'stroke-dasharray="4,2"' : '';
+          return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}" stroke="${stroke}" ${dash}>
+                    <title>${r.month} (${r.type}): ${formatCurrency(val)}</title>
+                  </rect>
+                  <text x="${xCenter(idx).toFixed(1)}" y="${height - 16}" text-anchor="middle" font-size="10" fill="#64748b">${r.shortLabel}</text>`;
+        }).join('');
+
+        const targetPoints = rows
+          .map((r, idx) => (r.isForecast && r.monthlyTarget !== null ? { idx, val: r.monthlyTarget } : null))
+          .filter(Boolean);
+
+        const targetSvg = state.showTargetLine && targetPoints.length > 0
+          ? (() => {
+              const polyPts = targetPoints.map((p) => `${xCenter(p.idx).toFixed(1)},${yFor(p.val).toFixed(1)}`).join(' ');
+              const lineEl = targetPoints.length >= 2
+                ? `<polyline fill="none" stroke="${TARGET_LINE_COLOR}" stroke-width="2.5" stroke-dasharray="3,4" points="${polyPts}" />`
+                : '';
+              const dotsEl = targetPoints.map((p) =>
+                `<circle cx="${xCenter(p.idx).toFixed(1)}" cy="${yFor(p.val).toFixed(1)}" r="2.5" fill="${TARGET_LINE_COLOR}" />`
+              ).join('');
+              return `${lineEl}${dotsEl}`;
+            })()
+          : '';
+
+        const whatIfPoints = rows
+          .map((r, idx) => (r.isForecast && r.whatIfValue !== null ? { idx, val: r.whatIfValue } : null))
+          .filter(Boolean);
+
+        const whatIfSvg = state.showWhatIfLine && whatIfPoints.length > 0
+          ? (() => {
+              const polyPts = whatIfPoints.map((p) => `${xCenter(p.idx).toFixed(1)},${yFor(p.val).toFixed(1)}`).join(' ');
+              const lineEl = whatIfPoints.length >= 2
+                ? `<polyline fill="none" stroke="${WHATIF_LINE_COLOR}" stroke-width="2.5" stroke-dasharray="3,4" points="${polyPts}" />`
+                : '';
+              const dotsEl = whatIfPoints.map((p) =>
+                `<circle cx="${xCenter(p.idx).toFixed(1)}" cy="${yFor(p.val).toFixed(1)}" r="2.5" fill="${WHATIF_LINE_COLOR}" />`
+              ).join('');
+              return `${lineEl}${dotsEl}`;
+            })()
+          : '';
+
+        const boundaryIdx = rows.findIndex((r) => r.isForecast);
+        const dividerSvg = boundaryIdx > 0
+          ? (() => {
+              const dx = (xCenter(boundaryIdx - 1) + xCenter(boundaryIdx)) / 2;
+              return `<line x1="${dx.toFixed(1)}" y1="${padTop}" x2="${dx.toFixed(1)}" y2="${padTop + plotH}" stroke="#64748b" stroke-dasharray="5,5" />
+                      <text x="${(dx + 6).toFixed(1)}" y="${padTop + 13}" font-size="11" font-weight="600" fill="#475569">Forecast (M+1–M+12) →</text>`;
+            })()
+          : '';
+
+        container.innerHTML = `
+          <svg viewBox="0 0 ${width} ${height}" class="w-full h-full select-none" role="img" aria-label="Revenue Forecast SVG Chart">
+            ${yTicks}
+            ${bars}
+            ${dividerSvg}
+            ${targetSvg}
+            ${whatIfSvg}
+          </svg>
+        `;
+      }
+
+      function renderChart(data) {
+        const container = document.getElementById('chart-container');
+        const badge = document.getElementById('chart-renderer-badge');
+        const subtitle = document.getElementById('chart-subtitle');
+        if (!container) return;
+
+        const regText = state.region === 'ALL' ? 'All Regions' : REGION_META[state.region].code;
+        const perText = state.period === 'ALL'
+          ? 'All 24M'
+          : state.period === 'ACTUALS'
+            ? '12M Actuals'
+            : '12M Forecast';
+        if (subtitle) {
+          subtitle.textContent =
+            `Showing ${regText} across ${perText} • Target Quota (dotted red #e11d48) & What-If Forecast (dotted violet #7c3aed)`;
+        }
+
+        if (revenueChartInstance) {
+          revenueChartInstance.destroy();
+          revenueChartInstance = null;
+        }
+
+        try {
+          if (typeof window.Chart !== 'function') {
+            throw new Error('Chart.js global constructor unavailable');
+          }
+
+          let canvas = document.getElementById('revenue-chart');
+          if (!canvas) {
+            container.innerHTML = '<canvas id="revenue-chart"></canvas>';
+            canvas = document.getElementById('revenue-chart');
+          }
+
+          if (badge) badge.textContent = 'Chart.js';
+
+          const rows = data.visibleRows;
+          const labels = rows.map((r) => r.shortLabel);
+          const activeRegions = state.region === 'ALL' ? ['AMER', 'EMEA', 'APAC'] : [state.region];
+          const isAreaMode = state.chartType === 'area';
+
+          const datasets = activeRegions.map((code) => {
+            const meta = REGION_META[code];
+            const seriesData = rows.map((r) => r[meta.key]);
+
+            if (isAreaMode) {
+              return {
+                type: 'line',
+                label: meta.code,
+                data: seriesData,
+                yAxisID: 'y',
+                stacked: false,
+                borderColor: meta.actualBg,
+                backgroundColor: `${meta.actualBg}28`,
+                borderWidth: 2.5,
+                tension: 0.3,
+                fill: true,
+                order: 3,
+                pointRadius: 3.5,
+                pointHoverRadius: 6,
+                pointBackgroundColor: rows.map((r) => (r.isForecast ? meta.forecastBg : meta.actualBg)),
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 1.5,
+                segment: {
+                  borderColor: (ctx) => (rows[ctx.p1DataIndex]?.isForecast ? meta.forecastBg : meta.actualBg),
+                  borderDash: (ctx) => (rows[ctx.p1DataIndex]?.isForecast ? [6, 4] : undefined)
+                }
+              };
+            }
+
+            return {
+              type: 'bar',
+              label: meta.code,
+              data: seriesData,
+              yAxisID: 'y',
+              backgroundColor: rows.map((r) => (r.isForecast ? meta.forecastBg : meta.actualBg)),
+              borderColor: rows.map((r) => (r.isForecast ? meta.forecastBorder : meta.actualBg)),
+              borderWidth: rows.map((r) => (r.isForecast ? 1.5 : 0)),
+              borderRadius: 4,
+              maxBarThickness: 32,
+              order: 3
+            };
+          });
+
+          const hasForecastInView = rows.some((r) => r.isForecast);
+
+          if (state.showTargetLine && hasForecastInView) {
+            datasets.push({
+              type: 'line',
+              label: 'Target Quota',
+              data: rows.map((r) => (r.isForecast ? r.monthlyTarget : null)),
+              yAxisID: 'y',
+              stacked: false,
+              borderColor: TARGET_LINE_COLOR,
+              backgroundColor: TARGET_LINE_COLOR,
+              borderDash: [3, 4],
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: false,
+              spanGaps: false,
+              order: 1,
+              pointRadius: 2.5,
+              pointHoverRadius: 6,
+              pointBackgroundColor: TARGET_LINE_COLOR,
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 1.5
+            });
+          }
+
+          if (state.showWhatIfLine && hasForecastInView) {
+            const whatIfSeries = rows.map((r) => (r.isForecast ? r.whatIfValue : null));
+            datasets.push({
+              type: 'line',
+              label: 'What-If Forecast',
+              data: whatIfSeries,
+              yAxisID: 'y',
+              stack: 'whatif-overlay',
+              stacked: false,
+              borderColor: WHATIF_LINE_COLOR,
+              backgroundColor: WHATIF_LINE_COLOR,
+              borderDash: [3, 4],
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: false,
+              spanGaps: false,
+              order: 2,
+              pointRadius: 2.5,
+              pointHoverRadius: 6,
+              pointBackgroundColor: WHATIF_LINE_COLOR,
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 1.5
+            });
+          }
+
+          const boundaryIndex = rows.findIndex((r) => r.isForecast);
+          const actualForecastDivider = {
+            id: 'actualForecastDivider',
+            afterDatasetsDraw(chart) {
+              if (state.period !== 'ALL' || boundaryIndex <= 0) return;
+              const { ctx, chartArea, scales } = chart;
+              const xScale = scales.x;
+              if (!xScale || !chartArea) return;
+
+              const xPrev = xScale.getPixelForValue(boundaryIndex - 1);
+              const xCurr = xScale.getPixelForValue(boundaryIndex);
+              const xMid = (xPrev + xCurr) / 2;
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.setLineDash([5, 5]);
+              ctx.lineWidth = 1.5;
+              ctx.strokeStyle = '#64748b';
+              ctx.moveTo(xMid, chartArea.top);
+              ctx.lineTo(xMid, chartArea.bottom);
+              ctx.stroke();
+
+              ctx.setLineDash([]);
+              ctx.font = '600 11px Inter, sans-serif';
+              ctx.fillStyle = '#475569';
+              ctx.textAlign = 'left';
+              ctx.fillText('Actuals | 12M Forecast →', xMid + 6, chartArea.top + 14);
+              ctx.restore();
+            }
+          };
+
+          const useStackedY = !isAreaMode;
+
+          revenueChartInstance = new window.Chart(canvas.getContext('2d'), {
+            type: isAreaMode ? 'line' : 'bar',
+            data: { labels, datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 180 },
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: {
+                  position: 'top',
+                  align: 'end',
+                  labels: {
+                    usePointStyle: true,
+                    boxWidth: 8,
+                    font: { family: 'Inter, sans-serif', size: 12, weight: '600' }
+                  }
+                },
+                tooltip: {
+                  backgroundColor: '#0f172a',
+                  padding: 12,
+                  cornerRadius: 10,
+                  callbacks: {
+                    title(items) {
+                      const idx = items[0]?.dataIndex ?? 0;
+                      const row = rows[idx];
+                      return row ? `${row.month} (${row.type})` : '';
+                    },
+                    label(ctx) {
+                      const val = ctx.parsed.y;
+                      if (val === null || val === undefined) return null;
+                      return ` ${ctx.dataset.label}: ${formatCurrency(val)}`;
+                    },
+                    footer(items) {
+                      const idx = items[0]?.dataIndex ?? 0;
+                      const row = rows[idx];
+                      if (!row) return [];
+
+                      const scopedVal = data.getScopedValue(row);
+                      const lines = [];
+                      if (state.region === 'ALL') {
+                        lines.push(`Forecast / Actual Total: ${formatCurrency(scopedVal)}`);
+                      }
+                      if (row.isForecast && state.showTargetLine && row.monthlyTarget !== null) {
+                        const varianceVsTarget = scopedVal - row.monthlyTarget;
+                        lines.push(`Target Quota: ${formatCurrency(row.monthlyTarget)}`);
+                        lines.push(`Variance vs Target: ${formatSignedCurrency(varianceVsTarget)}`);
+                      }
+                      if (row.isForecast && state.showWhatIfLine && row.whatIfValue !== null) {
+                        const wDelta = row.whatIfValue - scopedVal;
+                        const wPct = scopedVal > 0 ? (wDelta / scopedVal) * 100 : 0;
+                        lines.push(`What-If Delta: ${formatSignedCurrency(wDelta)} (${formatSignedPct(wPct, 1)})`);
+                      }
+                      return lines;
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  stacked: useStackedY,
+                  grid: { display: false },
+                  ticks: {
+                    font: { family: 'Inter, sans-serif', size: 11 },
+                    color: '#64748b'
+                  }
+                },
+                y: {
+                  stacked: useStackedY,
+                  beginAtZero: true,
+                  grid: { color: '#f1f5f9' },
+                  ticks: {
+                    font: { family: 'Inter, sans-serif', size: 11 },
+                    color: '#64748b',
+                    callback: (v) => formatCompact(v)
+                  }
+                }
+              }
+            },
+            plugins: [actualForecastDivider]
+          });
+        } catch (err) {
+          console.warn('Chart.js fallback triggered:', err);
+          if (badge) badge.textContent = 'SVG Fallback';
+          renderFallbackSvgChart(container, data);
+        }
+      }
+
+      // =======================================================================
+      // 7. MONTHLY BREAKDOWN TABLE RENDERER
+      // =======================================================================
+      function renderTable(data) {
+        const tbody = document.getElementById('breakdown-table-body');
+        const tfoot = document.getElementById('breakdown-table-foot');
+        const countEl = document.getElementById('table-row-count');
+        if (!tbody || !tfoot) return;
+
+        const rows = data.visibleRows;
+        if (countEl) countEl.textContent = `${rows.length} Months`;
+
+        let sumAmer = 0;
+        let sumEmea = 0;
+        let sumApac = 0;
+        let sumScopedTotal = 0;
+        let sumTarget = 0;
+        let sumTargetVar = 0;
+        let sumWhatIf = 0;
+        let sumWhatIfDelta = 0;
+
+        tbody.innerHTML = rows.map((r) => {
+          const scopedVal = data.getScopedValue(r);
+          sumAmer += r.amer;
+          sumEmea += r.emea;
+          sumApac += r.apac;
+          sumScopedTotal += scopedVal;
+
+          const hasTarget = r.isForecast && r.monthlyTarget !== null;
+          const varVsTarget = hasTarget ? scopedVal - r.monthlyTarget : null;
+          const hasWhatIf = r.isForecast && r.whatIfValue !== null;
+          const whatIfDelta = hasWhatIf ? r.whatIfValue - scopedVal : null;
+
+          if (hasTarget) {
+            sumTarget += r.monthlyTarget;
+            sumTargetVar += varVsTarget;
+          }
+          if (hasWhatIf) {
+            sumWhatIf += r.whatIfValue;
+            sumWhatIfDelta += whatIfDelta;
+          }
+
+          const typeBadge = r.isForecast
+            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            : 'bg-slate-100 text-slate-700 border-slate-200';
+
+          const targetCell = hasTarget
+            ? `<span class="text-rose-700 font-semibold">${formatCurrency(r.monthlyTarget)}</span>`
+            : '<span class="text-slate-400">—</span>';
+
+          const varCell = hasTarget
+            ? `<span class="font-semibold ${varVsTarget >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${formatSignedCurrency(varVsTarget)}</span>`
+            : '<span class="text-slate-400">—</span>';
+
+          const whatIfCell = hasWhatIf
+            ? `<span class="text-violet-700 font-semibold">${formatCurrency(r.whatIfValue)}</span>`
+            : '<span class="text-slate-400">—</span>';
+
+          const whatIfDeltaCell = hasWhatIf
+            ? `<span class="font-semibold ${whatIfDelta > 0 ? 'text-emerald-600' : whatIfDelta < 0 ? 'text-rose-600' : 'text-slate-500'}">${formatSignedCurrency(whatIfDelta)}</span>`
+            : '<span class="text-slate-400">—</span>';
+
+          const dimAmer = state.region !== 'ALL' && state.region !== 'AMER' ? 'opacity-40' : '';
+          const dimEmea = state.region !== 'ALL' && state.region !== 'EMEA' ? 'opacity-40' : '';
+          const dimApac = state.region !== 'ALL' && state.region !== 'APAC' ? 'opacity-40' : '';
+
+          return `
+            <tr class="${r.isForecast ? 'bg-indigo-50/15 hover:bg-indigo-50/35' : 'hover:bg-slate-50'} transition">
+              <td class="py-3 px-4 sm:px-5 font-semibold text-slate-900 whitespace-nowrap">${r.month}</td>
+              <td class="py-3 px-3 whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${typeBadge}">
+                  ${r.type}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-right text-slate-700 ${dimAmer}">${formatCurrency(r.amer)}</td>
+              <td class="py-3 px-4 text-right text-slate-700 ${dimEmea}">${formatCurrency(r.emea)}</td>
+              <td class="py-3 px-4 text-right text-slate-700 ${dimApac}">${formatCurrency(r.apac)}</td>
+              <td class="py-3 px-4 text-right font-bold text-slate-900">${formatCurrency(scopedVal)}</td>
+              <td class="py-3 px-4 text-right">${targetCell}</td>
+              <td class="py-3 px-4 text-right">${varCell}</td>
+              <td class="py-3 px-4 text-right">${whatIfCell}</td>
+              <td class="py-3 px-4 sm:px-5 text-right">${whatIfDeltaCell}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const hasForecast = rows.some((r) => r.isForecast);
+        const dimAmer = state.region !== 'ALL' && state.region !== 'AMER' ? 'opacity-40' : '';
+        const dimEmea = state.region !== 'ALL' && state.region !== 'EMEA' ? 'opacity-40' : '';
+        const dimApac = state.region !== 'ALL' && state.region !== 'APAC' ? 'opacity-40' : '';
+
+        tfoot.innerHTML = `
+          <tr>
+            <td class="py-3.5 px-4 sm:px-5 text-slate-900">Total (${rows.length}M)</td>
+            <td class="py-3.5 px-3 text-xs uppercase text-slate-400">Summary</td>
+            <td class="py-3.5 px-4 text-right text-indigo-700 ${dimAmer}">${formatCurrency(sumAmer)}</td>
+            <td class="py-3.5 px-4 text-right text-emerald-700 ${dimEmea}">${formatCurrency(sumEmea)}</td>
+            <td class="py-3.5 px-4 text-right text-amber-700 ${dimApac}">${formatCurrency(sumApac)}</td>
+            <td class="py-3.5 px-4 text-right text-slate-900">${formatCurrency(sumScopedTotal)}</td>
+            <td class="py-3.5 px-4 text-right text-rose-700">${hasForecast ? formatCurrency(sumTarget) : '—'}</td>
+            <td class="py-3.5 px-4 text-right ${sumTargetVar >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${hasForecast ? formatSignedCurrency(sumTargetVar) : '—'}</td>
+            <td class="py-3.5 px-4 text-right text-violet-700">${hasForecast ? formatCurrency(sumWhatIf) : '—'}</td>
+            <td class="py-3.5 px-4 sm:px-5 text-right ${sumWhatIfDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${hasForecast ? formatSignedCurrency(sumWhatIfDelta) : '—'}</td>
+          </tr>
+        `;
+      }
+
+      // =======================================================================
+      // 8. MASTER PIPELINE & EVENT DELEGATION
+      // =======================================================================
+      function renderDashboard() {
+        try {
+          const data = computeDashboardState();
+          syncControlsUI();
+          renderKPIs(data);
+          renderWhatNext(data);
+          renderWhatIfSummary(data);
+          renderChart(data);
+          renderTable(data);
+        } catch (err) {
+          console.error('Dashboard render error:', err);
+          showStatusToast('Error updating dashboard view.', 'error');
+        }
+      }
+
+      function resetAllState() {
+        state.region = 'ALL';
+        state.period = 'ALL';
+        state.chartType = 'stacked';
+        state.showTargetLine = true;
+        state.showWhatIfLine = true;
+        state.targetGrowthPct = 15;
+        state.whatIf = { ...WHATIF_PRESETS.baseline };
+        state.actioned = {};
+        state.simulated = {};
+        renderDashboard();
+        showStatusToast('All filters, targets, action simulations, and What-If parameters reset.', 'success');
+      }
+
+      document.getElementById('region-selector-group')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.region-btn');
+        if (!btn) return;
+        state.region = btn.dataset.region;
+        renderDashboard();
+      });
+
+      document.getElementById('period-selector-group')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.period-btn');
+        if (!btn) return;
+        state.period = btn.dataset.period;
+        renderDashboard();
+      });
+
+      document.getElementById('chart-type-group')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.chart-type-btn');
+        if (!btn) return;
+        state.chartType = btn.dataset.chartType;
+        renderDashboard();
+      });
+
+      document.getElementById('btn-toggle-target-line')?.addEventListener('click', () => {
+        state.showTargetLine = !state.showTargetLine;
+        if (state.showTargetLine && state.period === 'ACTUALS') {
+          state.period = 'ALL';
+        }
+        renderDashboard();
+      });
+
+      document.getElementById('btn-toggle-whatif-line')?.addEventListener('click', () => {
+        state.showWhatIfLine = !state.showWhatIfLine;
+        if (state.showWhatIfLine && state.period === 'ACTUALS') {
+          state.period = 'ALL';
+        }
+        renderDashboard();
+      });
+
+      document.getElementById('target-growth-slider')?.addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        if (Number.isFinite(val)) {
+          state.targetGrowthPct = Math.min(30, Math.max(5, val));
+          renderDashboard();
+        }
+      });
+
+      document.querySelectorAll('.target-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = Number(btn.dataset.targetPreset);
+          if (Number.isFinite(val)) {
+            state.targetGrowthPct = val;
+            renderDashboard();
+          }
+        });
+      });
+
+      document.getElementById('action-cards-container')?.addEventListener('click', (e) => {
+        const simBtn = e.target.closest('[data-sim-toggle]');
+        if (simBtn) {
+          const id = simBtn.dataset.simToggle;
+          state.simulated[id] = !state.simulated[id];
+          if (state.simulated[id] && state.period === 'ACTUALS') {
+            state.period = 'ALL';
+          }
+          renderDashboard();
+          return;
+        }
+
+        const actBtn = e.target.closest('[data-action-toggle]');
+        if (actBtn) {
+          const id = actBtn.dataset.actionToggle;
+          state.actioned[id] = !state.actioned[id];
+          renderDashboard();
+        }
+      });
+
+      const bindWhatIfRange = (id, key) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const onChange = (e) => {
+          const val = Number(e.target.value);
+          if (Number.isFinite(val)) {
+            state.whatIf[key] = val;
+            state.showWhatIfLine = true;
+            if (state.period === 'ACTUALS') {
+              state.period = 'ALL';
+            }
+            renderDashboard();
+          }
+        };
+        el.addEventListener('input', onChange);
+        el.addEventListener('change', onChange);
+      };
+
+      bindWhatIfRange('slider-amer-growth', 'amerGrowthPct');
+      bindWhatIfRange('slider-emea-growth', 'emeaGrowthPct');
+      bindWhatIfRange('slider-apac-growth', 'apacGrowthPct');
+      bindWhatIfRange('slider-winrate-uplift', 'winRateUpliftPct');
+
+      document.getElementById('whatif-preset-buttons')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.whatif-preset-btn');
+        if (!btn) return;
+        const preset = WHATIF_PRESETS[btn.dataset.whatifPreset];
+        if (!preset) return;
+        state.whatIf = { ...preset };
+        state.showWhatIfLine = true;
+        if (state.period === 'ACTUALS') {
+          state.period = 'ALL';
+        }
+        renderDashboard();
+      });
+
+      document.getElementById('btn-reset-whatif')?.addEventListener('click', () => {
+        state.whatIf = { ...WHATIF_PRESETS.baseline };
+        renderDashboard();
+        showStatusToast('What-If scenario reset to Baseline (0%).', 'success');
+      });
+
+      document.getElementById('btn-copy-digest')?.addEventListener('click', () => {
+        try {
+          const data = computeDashboardState();
+          const scopeName = state.region === 'ALL' ? 'All Regions (AMER, EMEA, APAC)' : REGION_META[state.region].label;
+          const growth12M = data.scopedActual12M > 0
+            ? ((data.scopedForecast12M - data.scopedActual12M) / data.scopedActual12M) * 100
+            : 0;
+          const attainment = data.scopedTarget12M > 0
+            ? (data.scopedForecast12M / data.scopedTarget12M) * 100
+            : 100;
+          const gap = data.scopedForecast12M - data.scopedTarget12M;
+
+          const activeActions = ACTION_ITEMS.filter((a) => a.regions.includes(state.region)).slice(0, 3);
+          const actionLines = activeActions.map((a, idx) => {
+            const flags = [
+              state.simulated[a.id] ? '[SIMULATED]' : '',
+              state.actioned[a.id] ? '[ACTIONED]' : ''
+            ].filter(Boolean).join(' ');
+            return `${idx + 1}. ${a.title} ${flags} — Owner: ${a.owner}`;
+          }).join('\n');
+
+          const summaryText = [
+            `EXECUTIVE REVENUE & FORECAST DIGEST — ${scopeName}`,
+            `• Prior 12M Actuals: ${formatCurrency(data.scopedActual12M)}`,
+            `• 12M Forecast: ${formatCurrency(data.scopedForecast12M)} (${formatSignedPct(growth12M, 1)} vs. Actuals)`,
+            `• 12M What-If Forecast: ${formatCurrency(data.scopedWhatIf12M)}`,
+            `• Target Quota (+${state.targetGrowthPct.toFixed(1)}%): ${formatCurrency(data.scopedTarget12M)} | Attainment: ${attainment.toFixed(1)}% | Variance: ${formatSignedCurrency(gap)}`,
+            ``,
+            `Recommended Actions:`,
+            actionLines
+          ].join('\n');
+
+          const ta = document.createElement('textarea');
+          ta.value = summaryText;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+
+          if (copied) {
+            showStatusToast('Executive Digest copied to clipboard.', 'success');
+          } else {
+            showStatusToast('Could not copy digest automatically in this frame.', 'error');
+          }
+        } catch (err) {
+          console.error('Copy digest failed:', err);
+          showStatusToast('Failed to generate Executive Digest.', 'error');
+        }
+      });
+
+      document.getElementById('btn-export-csv')?.addEventListener('click', () => {
+        try {
+          const data = computeDashboardState();
+          const headers = [
+            'Month',
+            'Type',
+            'AMER',
+            'EMEA',
+            'APAC',
+            'Scoped Total',
+            'Target Quota',
+            'Variance vs Target',
+            'What-If Forecast',
+            'What-If Delta'
+          ];
+          const csvLines = [headers.join(',')];
+
+          data.visibleRows.forEach((r) => {
+            const scopedVal = data.getScopedValue(r);
+            const hasTarget = r.isForecast && r.monthlyTarget !== null;
+            const hasWhatIf = r.isForecast && r.whatIfValue !== null;
+            csvLines.push([
+              `"${r.month}"`,
+              r.type,
+              r.amer,
+              r.emea,
+              r.apac,
+              scopedVal,
+              hasTarget ? r.monthlyTarget : '',
+              hasTarget ? scopedVal - r.monthlyTarget : '',
+              hasWhatIf ? r.whatIfValue : '',
+              hasWhatIf ? r.whatIfValue - scopedVal : ''
+            ].join(','));
+          });
+
+          const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `sales_revenue_${state.region.toLowerCase()}_${state.period.toLowerCase()}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+          showStatusToast(`Exported ${data.visibleRows.length} rows to CSV.`, 'success');
+        } catch (err) {
+          console.error('CSV export failed:', err);
+          showStatusToast('CSV download failed.', 'error');
+        }
+      });
+
+      document.getElementById('btn-reset-all')?.addEventListener('click', resetAllState);
+
+      document.getElementById('btn-dismiss-toast')?.addEventListener('click', () => {
+        document.getElementById('status-toast')?.classList.add('hidden');
+      });
+
+      renderDashboard();
+    });
+  </script>
+</body>
+</html>
